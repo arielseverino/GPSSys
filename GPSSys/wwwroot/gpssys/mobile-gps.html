@@ -114,6 +114,7 @@
 			   <br>
 				<div style="font-weight:bold; font-size:20px; color:#0066cc; margin-top:10px;">
 					<span id="employeeName"></span>
+                    <div id="employeeLocation" style="font-size:16px; color:#444; margin-top:5px;"></div>
 				</div>
 
         </div>
@@ -375,11 +376,16 @@
 			
 			let savedFirstName = localStorage.getItem("firstname");
 			let savedLastName = localStorage.getItem("lastname");
+            let savedLocation = localStorage.getItem("locname");
 
 			if (savedFirstName && savedLastName) {
 				document.getElementById("employeeName").innerText =
 				savedFirstName + " " + savedLastName;
 			}
+
+            if (savedLocation) {
+                document.getElementById("employeeLocation").innerText = savedLocation;
+            }
 
             getLocation();
 
@@ -1586,6 +1592,7 @@ async function timeOut() {
 					
 					localStorage.setItem("firstname", data.firstname);
 					localStorage.setItem("lastname", data.lastname);
+                    localStorage.setItem("locname", data.locname || "");
 
 
 
@@ -1593,6 +1600,9 @@ async function timeOut() {
 					
 					document.getElementById("employeeName").innerText =
 						data.firstname + " " + data.lastname;
+
+                    document.getElementById("employeeLocation").innerText =
+                        data.locname || "";
 
                     document.getElementById(
                         "officeLat"
