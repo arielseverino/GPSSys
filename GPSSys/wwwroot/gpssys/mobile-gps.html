@@ -91,7 +91,7 @@
 
     <div class="container">
 
-        <h2>GPS Time Log (SN-12042026-01)</h2>
+        <h2>GPS Time Log (SN-12042026-02)</h2>
 
         <!-- Employee ID -->
         <div class="info">
@@ -215,6 +215,8 @@
         <!-- Camera -->
         <video id="camera"
                width="250"
+               playsinline
+               muted
                height="200"
                autoplay
                style="
@@ -388,9 +390,6 @@
             }
 
             getLocation();
-
-            startCamera();
-
             loadOfficeLocation();
 
             updateConnectionStatus();
@@ -900,7 +899,12 @@ async function timeIn() {
 
     try {
 
-        // GET FRESH GPS LOCATION FIRST
+ 
+
+        // REQUIRE CAMERA ACCESS AND A READY VIDEO BEFORE ATTENDANCE
+        await ensureCameraReady();
+
+       // GET FRESH GPS LOCATION FIRST
         let position =
             await getCurrentLocation();
 
@@ -1136,6 +1140,10 @@ async function timeIn() {
 
         console.error(error);
 
+        if (error.message && error.message.startsWith("CAMERA_REQUIRED:")) {
+            alert(error.message.replace("CAMERA_REQUIRED: ", ""));
+        }
+
         document.getElementById(
             "statusDisplay"
         ).innerHTML =
@@ -1196,7 +1204,12 @@ async function timeOut() {
 
     try {
 
-        // GET FRESH GPS POSITION
+ 
+
+        // REQUIRE CAMERA ACCESS AND A READY VIDEO BEFORE ATTENDANCE
+        await ensureCameraReady();
+
+       // GET FRESH GPS POSITION
         let position =
             await getCurrentLocation();
 
@@ -1426,6 +1439,10 @@ async function timeOut() {
 
         console.error(error);
 
+        if (error.message && error.message.startsWith("CAMERA_REQUIRED:")) {
+            alert(error.message.replace("CAMERA_REQUIRED: ", ""));
+        }
+
         document.getElementById(
             "statusDisplay"
         ).innerHTML =
@@ -1447,41 +1464,51 @@ async function timeOut() {
         // CAMERA
         // =====================================================
 
-        function startCamera() {
+        async function ensureCameraReady() {
 
-            if (
-                !navigator.mediaDevices ||
-                !navigator.mediaDevices.getUserMedia
-            ) {
+            const video = document.getElementById("camera");
 
-                return;
-
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error("CAMERA_REQUIRED: Camera access is not supported by this browser. Please use Chrome with camera permission enabled.");
             }
 
+            let stream = video.srcObject;
 
-            navigator.mediaDevices.getUserMedia(
-                {
-                    video: true
+            if (!stream || !stream.getVideoTracks().some(track => track.readyState === "live")) {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: "user" },
+                        audio: false
+                    });
+                } catch (err) {
+                    console.error("Camera permission error:", err);
+                    throw new Error("CAMERA_REQUIRED: Camera permission is required to Time In or Time Out. Please allow camera access in your browser settings.");
                 }
-            )
+                video.srcObject = stream;
+            }
 
-                .then(function (stream) {
+            video.muted = true;
+            video.playsInline = true;
 
-                    document.getElementById(
-                        "camera"
-                    ).srcObject = stream;
-
-                })
-
-                .catch(function (err) {
-
-                    console.error(
-                        "Camera error:",
-                        err
-                    );
-
+            if (video.readyState < 1) {
+                await new Promise((resolve, reject) => {
+                    const timer = setTimeout(() => reject(new Error("CAMERA_REQUIRED: Camera is taking too long to start. Please try again.")), 10000);
+                    video.onloadedmetadata = () => {
+                        clearTimeout(timer);
+                        resolve();
+                    };
+                    video.onerror = () => {
+                        clearTimeout(timer);
+                        reject(new Error("CAMERA_REQUIRED: Unable to initialize the camera."));
+                    };
                 });
+            }
 
+            await video.play();
+
+            if (!video.videoWidth || !video.videoHeight) {
+                throw new Error("CAMERA_REQUIRED: Camera is not ready. Please try again.");
+            }
         }
 
 
@@ -1491,37 +1518,26 @@ async function timeOut() {
 
         function capturePhoto() {
 
-            let canvas =
-                document.getElementById(
-                    "snapshot"
-                );
+            const canvas = document.getElementById("snapshot");
+            const video = document.getElementById("camera");
 
+            if (!video || !video.videoWidth || !video.videoHeight) {
+                throw new Error("CAMERA_REQUIRED: Camera photo is not ready. Please try again.");
+            }
 
-            let video =
-                document.getElementById(
-                    "camera"
-                );
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+                throw new Error("Unable to prepare the camera photo.");
+            }
 
+            ctx.drawImage(video, 0, 0, 250, 200);
 
-            let ctx =
-                canvas.getContext(
-                    "2d"
-                );
+            const photo = canvas.toDataURL("image/png");
+            if (!photo || photo === "data:,") {
+                throw new Error("Unable to capture a valid camera photo. Please try again.");
+            }
 
-
-            ctx.drawImage(
-                video,
-                0,
-                0,
-                250,
-                200
-            );
-
-
-            return canvas.toDataURL(
-                "image/png"
-            );
-
+            return photo;
         }
 
 
