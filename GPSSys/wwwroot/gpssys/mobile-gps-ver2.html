@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+    <title>GPS Time Log</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <link rel="manifest" href="/gpssys/manifest.json">
+
+    <link rel="icon"
+          type="image/png"
+          sizes="192x192"
+          href="/gpssys/icons/GPS8Wheel.png">
+
+    <meta name="theme-color" content="#000000">
+
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <style>
+
+        body {
+            font-family: Arial;
+            text-align: center;
+            background-color: #f2f2f2;
+            margin-top: 30px;
+        }
+
+        .container {
+            background-color: white;
+            padding: 20px;
+            margin: auto;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 10px;
+            box-shadow: 0px 0px 10px gray;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        .info {
+            font-size: 18px;
+            margin: 8px;
+        }
+
+        .timein-btn {
+            background-color: green;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            width: 140px;
+            margin: 10px;
+        }
+
+        .timeout-btn {
+            background-color: red;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            width: 140px;
+            margin: 10px;
+        }
+
+        button:disabled {
+            background-color: gray;
+        }
+
+        .status {
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        #connectionStatus {
+            margin-top: 10px;
+            padding: 8px;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+    </style>
+
+</head>
+
+<body onload="initPage()">
+
+    <div class="container">
+
+        <h2>GPS Time Log (rev-21)</h2>
+
+        <!-- Employee ID -->
+        <div class="info">
+
+            Employee
+            <br>
+
+            <input type="text"
+                   id="idnum"
+                   placeholder="Enter ID Number"
+                   style="
+                    width: 80%;
+                    padding: 12px;
+                    font-size: 18px;
+                    text-align:center;
+                    border-radius:8px;
+                    border:1px solid gray;
+               ">
+
+        </div>
+
+        <br>
+
+        <!-- Office Latitude -->
+        <div class="info">
+
+            Office Latitude
+            <br>
+
+            <input type="text"
+                   id="officeLat"
+                   readonly
+                   style="
+                    width:80%;
+                    padding:10px;
+                    font-size:16px;
+                    text-align:center;
+                    background-color:#f0f0f0;
+                    border-radius:8px;
+                    border:1px solid gray;
+               ">
+
+        </div>
+
+        <!-- Office Longitude -->
+        <div class="info">
+
+            Office Longitude
+            <br>
+
+            <input type="text"
+                   id="officeLon"
+                   readonly
+                   style="
+                    width:80%;
+                    padding:10px;
+                    font-size:16px;
+                    text-align:center;
+                    background-color:#f0f0f0;
+                    border-radius:8px;
+                    border:1px solid gray;
+               ">
+
+        </div>
+
+        <br>
+
+        <button onclick="registerPhone()"
+                style="
+                background-color:#0066cc;
+                color:white;
+                padding:10px;
+                border:none;
+                border-radius:8px;
+                width:180px;
+                font-size:16px;
+            ">
+
+            REGISTRATION
+
+        </button>
+
+        <br><br>
+
+        <div class="info">
+            Date: <span id="date"></span>
+        </div>
+
+        <div class="info">
+            Time: <span id="time"></span>
+        </div>
+
+        <div class="info">
+            Current Latitude: <span id="lat"></span>
+        </div>
+
+        <div class="info">
+            Current Longitude: <span id="lon"></span>
+        </div>
+
+        <div class="info">
+            Accuracy: <span id="accuracy"></span>
+        </div>
+
+        <div class="info status">
+            GPS Status: <span id="gpsStatus">Loading GPS...</span>
+        </div>
+
+        <div id="connectionStatus">
+            Checking server...
+        </div>
+
+        <br>
+
+        <!-- Camera -->
+        <video id="camera"
+               width="250"
+               height="200"
+               autoplay
+               style="
+                border-radius:10px;
+                border:2px solid gray;
+           ">
+        </video>
+
+        <canvas id="snapshot"
+                width="250"
+                height="200"
+                style="display:none;">
+        </canvas>
+
+        <br><br>
+
+        <!-- Buttons -->
+
+        <button class="timein-btn"
+                onclick="timeIn()">
+
+            TIME IN
+
+        </button>
+
+        <button class="timeout-btn"
+                onclick="timeOut()">
+
+            TIME OUT
+
+        </button>
+
+        <div id="statusDisplay"
+             style="
+            margin-top:15px;
+            font-weight:bold;
+         ">
+
+            Status : Ready
+
+        </div>
+
+        <div id="timeInDisplay">
+            Time In : -
+        </div>
+
+        <div id="timeOutDisplay">
+            Time Out : -
+        </div>
+
+    </div>
+
+
+    <script>
+
+        let currentLat = 0;
+        let currentLon = 0;
+
+        const baseUrl = window.location.origin;
+
+
+        // =====================================================
+        // GPS VERSION 2
+        // OFFLINE DATABASE
+        // =====================================================
+
+        const DB_NAME = "GPSOfflineDB";
+        const DB_VERSION = 1;
+        const STORE_NAME = "attendance";
+
+
+        // =====================================================
+        // INITIALIZE PAGE
+        // =====================================================
+
+        function initPage() {
+
+            registerServiceWorker();
+
+            updateDateTime();
+
+            setInterval(updateDateTime, 1000);
+
+            let savedId = localStorage.getItem("idnum");
+
+            if (savedId) {
+
+                document.getElementById("idnum").value = savedId;
+
+            }
+
+            getLocation();
+
+            startCamera();
+
+            loadOfficeLocation();
+
+            updateConnectionStatus();
+			
+			syncPendingRecords(); 
+
+        }
+
+
+        // =====================================================
+        // SERVICE WORKER
+        // =====================================================
+
+        function registerServiceWorker() {
+
+            if ("serviceWorker" in navigator) {
+
+                navigator.serviceWorker.register(
+                    "/gpssys/service-worker.js"
+                )
+                    .then(function (registration) {
+
+                        console.log(
+                            "GPS Service Worker registered."
+                        );
+
+                    })
+                    .catch(function (error) {
+
+                        console.error(
+                            "Service Worker registration failed:",
+                            error
+                        );
+
+                    });
+
+            }
+
+        }
+
+
+        // =====================================================
+        // DATE / TIME
+        // =====================================================
+
+        function updateDateTime() {
+
+            let now = new Date();
+
+            document.getElementById("date").innerText =
+                now.toLocaleDateString();
+
+            document.getElementById("time").innerText =
+                now.toLocaleTimeString();
+
+        }
+
+
+        // =====================================================
+        // GPS
+        // =====================================================
+
+        function getLocation() {
+
+            if (!navigator.geolocation) {
+
+                document.getElementById("gpsStatus").innerText =
+                    "No GPS support";
+
+                return;
+
+            }
+
+            document.getElementById("gpsStatus").innerText =
+                "Waiting for GPS...";
+
+
+            navigator.geolocation.getCurrentPosition(
+
+                function (pos) {
+
+                    currentLat =
+                        pos.coords.latitude;
+
+                    currentLon =
+                        pos.coords.longitude;
+
+
+                    document.getElementById("lat").innerText =
+                        currentLat;
+
+                    document.getElementById("lon").innerText =
+                        currentLon;
+
+                    document.getElementById("accuracy").innerText =
+                        pos.coords.accuracy + " meters";
+
+
+                    document.getElementById("gpsStatus").innerText =
+                        "OK";
+
+                },
+
+                function (err) {
+
+                    document.getElementById("gpsStatus").innerText =
+                        "ERROR CODE: " +
+                        err.code +
+                        " - " +
+                        err.message;
+
+                },
+
+                {
+                    enableHighAccuracy: false,
+                    timeout: 30000,
+                    maximumAge: 60000
+                }
+
+            );
+
+        }
+
+
+        // =====================================================
+        // GET CURRENT GPS LOCATION
+        // IMPORTANT:
+        // This waits for GPS before continuing.
+        // =====================================================
+
+        function getCurrentLocation() {
+
+            return new Promise(function (resolve, reject) {
+
+                if (!navigator.geolocation) {
+
+                    reject(
+                        new Error("GPS is not supported")
+                    );
+
+                    return;
+
+                }
+
+
+                navigator.geolocation.getCurrentPosition(
+
+                    function (pos) {
+
+                        currentLat =
+                            pos.coords.latitude;
+
+                        currentLon =
+                            pos.coords.longitude;
+
+
+                        document.getElementById("lat").innerText =
+                            currentLat;
+
+                        document.getElementById("lon").innerText =
+                            currentLon;
+
+                        document.getElementById("accuracy").innerText =
+                            pos.coords.accuracy + " meters";
+
+
+                        document.getElementById("gpsStatus").innerText =
+                            "OK";
+
+
+                        resolve({
+
+                            latitude:
+                                pos.coords.latitude,
+
+                            longitude:
+                                pos.coords.longitude,
+
+                            accuracy:
+                                pos.coords.accuracy
+
+                        });
+
+                    },
+
+                    function (err) {
+
+                        document.getElementById("gpsStatus").innerText =
+                            "GPS ERROR: " +
+                            err.message;
+
+
+                        reject(err);
+
+                    },
+
+                    {
+
+                        enableHighAccuracy: false,
+                        timeout: 30000,
+                        maximumAge: 60000
+
+                    }
+
+                );
+
+            });
+
+        }
+
+
+        // =====================================================
+        // OPEN OFFLINE DATABASE
+        // =====================================================
+
+        function openOfflineDB() {
+
+            return new Promise(function (resolve, reject) {
+
+                const request =
+                    indexedDB.open(
+                        DB_NAME,
+                        DB_VERSION
+                    );
+
+
+                request.onupgradeneeded =
+                    function (event) {
+
+                        const db =
+                            event.target.result;
+
+
+                        if (
+                            !db.objectStoreNames.contains(
+                                STORE_NAME
+                            )
+                        ) {
+
+                            const store =
+                                db.createObjectStore(
+                                    STORE_NAME,
+                                    {
+                                        keyPath: "localId"
+                                    }
+                                );
+
+
+                            store.createIndex(
+                                "syncStatus",
+                                "syncStatus",
+                                {
+                                    unique: false
+                                }
+                            );
+
+                        }
+
+                    };
+
+
+                request.onsuccess =
+                    function (event) {
+
+                        resolve(
+                            event.target.result
+                        );
+
+                    };
+
+
+                request.onerror =
+                    function (event) {
+
+                        reject(
+                            event.target.error
+                        );
+
+                    };
+
+            });
+
+        }
+
+
+        function saveOfflineRecord(record) {
+
+    return openOfflineDB()
+
+        .then(function (db) {
+
+            return new Promise(function (resolve, reject) {
+
+                const transaction =
+                    db.transaction(
+                        [STORE_NAME],
+                        "readwrite"
+                    );
+
+                const store =
+                    transaction.objectStore(
+                        STORE_NAME
+                    );
+
+                const request =
+                    store.getAll();
+
+                request.onsuccess = function () {
+
+                    const records = request.result;
+
+                    // Philippine date of this record
+                    const recordDate =
+                        new Date(record.dateTime)
+                            .toLocaleDateString("en-US", {
+                                timeZone: "Asia/Manila"
+                            });
+
+                    // Check if this employee already
+					// has the same pending record type for today
+					const duplicate =
+						records.some(function (item) {
+
+							if (
+								item.syncStatus !== "PENDING" ||
+								item.type !== record.type ||
+								item.idNum !== record.idNum
+							) {
+								return false;
+							}
+
+							const itemDate =
+								new Date(item.dateTime)
+									.toLocaleDateString("en-US", {
+									timeZone: "Asia/Manila"
+								});
+
+							return itemDate === recordDate;
+
+					});
+						
+
+                    if (duplicate) {
+
+                        resolve(false);
+                        return;
+
+                    }
+
+                    store.put(record);
+
+                };
+
+                transaction.oncomplete =
+                    function () {
+
+                        resolve(true);
+
+                    };
+
+                transaction.onerror =
+                    function (event) {
+
+                        reject(
+                            event.target.error
+                        );
+
+                    };
+
+            });
+
+        });
+
+}
+		
+
+        // =====================================================
+        // CREATE UNIQUE LOCAL ID
+        // =====================================================
+
+        function createLocalId() {
+
+            return Date.now().toString() +
+                "-" +
+                Math.random()
+                    .toString(36)
+                    .substring(2, 10);
+
+        }
+
+
+        // =====================================================
+        // TIME IN
+        // VERSION 2
+        // =====================================================
+
+        async function timeIn() {
+
+            let empId =
+                document.getElementById("idnum").value.trim();
+
+
+            // VALIDATION
+
+            if (empId === "") {
+
+                alert(
+                    "Please enter Employee ID"
+                );
+
+                return;
+
+            }
+
+
+            let button =
+                document.querySelector(
+                    ".timein-btn"
+                );
+
+
+            button.disabled = true;
+
+
+            try {
+
+                // ---------------------------------------------
+                // GET FRESH GPS LOCATION FIRST
+                // ---------------------------------------------
+
+                let position =
+                    await getCurrentLocation();
+
+
+                // ---------------------------------------------
+                // CAPTURE PHOTO
+                // ---------------------------------------------
+
+                let photo =
+                    capturePhoto();
+
+
+                // ---------------------------------------------
+                // CREATE TIME
+                // ---------------------------------------------
+
+                let now =
+                    new Date();
+
+
+                let localDateTime =
+                    now.toISOString();
+
+
+                // ---------------------------------------------
+                // RECORD TO SEND TO SERVER
+                // ---------------------------------------------
+
+                let record = {
+
+                    localId:
+                        createLocalId(),
+
+                    idNum:
+                        empId,
+
+                    type:
+                        "TIMEIN",
+
+                    dateTime:
+                        localDateTime,
+
+                    latitude:
+                        position.latitude,
+
+                    longitude:
+                        position.longitude,
+
+                    accuracy:
+                        position.accuracy,
+
+                    photo:
+                        photo,
+
+                    syncStatus:
+                        "PENDING"
+
+                };
+
+
+                // ---------------------------------------------
+                // TRY SERVER
+                // ---------------------------------------------
+
+                try {
+
+                    let response =
+                        await fetch(
+                            `${baseUrl}/api/timelog/timeIn`,
+                            {
+                                method: "POST",
+
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
+
+                                body:
+                                    JSON.stringify({
+
+                                        IdNum:
+                                            empId,
+
+                                        InLatitude:
+                                            position.latitude,
+
+                                        InLongitude:
+                                            position.longitude,
+
+                                        Photo:
+                                            photo
+
+                                    })
+
+                            }
+                        );
+
+
+                    // -----------------------------------------
+                    // SERVER RESPONDED
+                    // -----------------------------------------
+
+                    if (!response.ok) {
+
+                        throw new Error(
+                            "SERVER_HTTP_ERROR" + response.status
+                        );
+
+                    }
+
+
+                    let data =
+                        await response.json();
+
+
+                    console.log(data);
+
+
+                    // -----------------------------------------
+                    // SERVER REJECTED RECORD
+                    // -----------------------------------------
+
+                    if (data.success == 0) {
+
+                        document.getElementById(
+                            "statusDisplay"
+                        ).innerHTML =
+                            "<span style='color:red'>" +
+                            data.message +
+                            "</span>";
+
+                        return;
+
+                    }
+
+
+                    // -----------------------------------------
+                    // SUCCESS
+                    // -----------------------------------------
+
+                    document.getElementById(
+                        "timeInDisplay"
+                    ).innerHTML =
+                        "Time In : " +
+                        (data.timeIn || now.toLocaleTimeString());
+
+
+                    document.getElementById(
+                        "statusDisplay"
+                    ).innerHTML =
+                        "<span style='color:green'>" +
+                        "&#10004; " +
+                        data.message +
+                        "</span>";
+
+
+                    updateConnectionStatus(
+                        true
+                    );
+
+
+                }
+
+                catch (serverError) {
+
+                    // -----------------------------------------
+                    // IMPORTANT
+                    //
+                    // ONLY A NETWORK FAILURE GOES OFFLINE.
+                    //
+                    // We don't save locally for a normal
+                    // server error because the server may have
+                    // received the record.
+                    // -----------------------------------------
+
+                    if (
+                        serverError.message ===
+                        "SERVER_HTTP_ERROR"
+                    ) {
+
+                        throw serverError;
+
+                    }
+
+
+                    // -----------------------------------------
+                    // SERVER / NETWORK UNAVAILABLE
+                    // SAVE TO PHONE
+                    // -----------------------------------------
+
+					const saved =
+					await saveOfflineRecord(record);
+
+						if (!saved) {
+		
+							document.getElementById(
+									"statusDisplay"
+							).innerHTML =
+							"<span style='color:#cc6600'>" +
+							"&#10004; Time In already saved on phone" +
+							"<br>" +
+							"Waiting for server synchronization" +
+							"</span>";
+
+						return;
+					}
+                    
+
+                    document.getElementById(
+                        "timeInDisplay"
+                    ).innerHTML =
+                        "Time In : " +
+                        now.toLocaleTimeString();
+
+
+                    document.getElementById(
+                        "statusDisplay"
+                    ).innerHTML =
+                        "<span style='color:#cc6600'>" +
+                        "&#10004; Time In saved on phone" +
+                        "<br>" +
+                        "Waiting for server synchronization" +
+                        "</span>";
+
+
+                    updateConnectionStatus(
+                        false
+                    );
+
+
+                    console.log(
+                        "TIME IN saved offline:",
+                        record
+                    );
+
+                }
+
+
+            }
+
+            catch (error) {
+
+                console.error(error);
+
+
+                document.getElementById(
+                    "statusDisplay"
+                ).innerHTML =
+                    "<span style='color:red'>" +
+                    "Error: " +
+                    error.message +
+                    "</span>";
+
+            }
+
+            finally {
+
+                button.disabled = false;
+
+            }
+
+        }
+
+
+        // =====================================================
+        // TIME OUT
+        // CURRENT ONLINE VERSION
+        // We will convert this in the next step.
+        // =====================================================
+
+        async function timeOut() {
+
+    let empId =
+        document.getElementById("idnum").value.trim();
+
+    if (empId === "") {
+        alert("Please enter Employee ID");
+        return;
+    }
+
+    let button =
+        document.querySelector(".timeout-btn");
+
+    button.disabled = true;
+
+    try {
+
+        // Get fresh GPS position
+        let position =
+            await getCurrentLocation();
+
+        // Capture photo
+        let photo =
+            capturePhoto();
+
+        let now =
+            new Date();
+
+        // Record for possible offline saving
+        let record = {
+            localId:
+                createLocalId(),
+
+            idNum:
+                empId,
+
+            type:
+                "TIMEOUT",
+
+            dateTime:
+                now.toISOString(),
+
+            latitude:
+                position.latitude,
+
+            longitude:
+                position.longitude,
+
+            accuracy:
+                position.accuracy,
+
+            photo:
+                photo,
+
+            syncStatus:
+                "PENDING"
+        };
+
+
+        // Try normal ONLINE TIME OUT first
+        try {
+
+            let response =
+                await fetch(
+                    `${baseUrl}/api/timelog/timeout`,
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body:
+                            JSON.stringify({
+                                IdNum:
+                                    empId,
+
+                                OutLatitude:
+                                    position.latitude,
+
+                                OutLongitude:
+                                    position.longitude,
+
+                                Photo:
+                                    photo
+                            })
+                    }
+                );
+
+
+            if (!response.ok) {
+                throw new Error(
+                    "SERVER_HTTP_ERROR"
+                );
+            }
+
+
+            let data =
+                await response.json();
+
+            console.log(data);
+
+
+            if (data.success == 0) {
+
+                document.getElementById(
+                    "statusDisplay"
+                ).innerHTML =
+                    "<span style='color:red'>" +
+                    data.message +
+                    "</span>";
+
+                return;
+            }
+
+
+            document.getElementById(
+                "timeOutDisplay"
+            ).innerHTML =
+                "Time Out : " +
+                (data.timeOut ||
+                 now.toLocaleTimeString());
+
+
+            document.getElementById(
+                "statusDisplay"
+            ).innerHTML =
+                "<span style='color:green'>" +
+                "&#10004; " +
+                data.message +
+                "</span>";
+
+
+            updateConnectionStatus(true);
+
+        }
+
+
+        // SERVER / INTERNET NOT AVAILABLE
+        catch (serverError) {
+
+            const saved =
+                await saveOfflineRecord(record);
+
+
+            if (!saved) {
+
+                document.getElementById(
+                    "statusDisplay"
+                ).innerHTML =
+                    "<span style='color:#cc6600'>" +
+                    "&#10004; Time Out already saved on phone" +
+                    "<br>" +
+                    "Waiting for server synchronization" +
+                    "</span>";
+
+                return;
+            }
+
+
+            document.getElementById(
+                "timeOutDisplay"
+            ).innerHTML =
+                "Time Out : " +
+                now.toLocaleTimeString();
+
+
+            document.getElementById(
+                "statusDisplay"
+            ).innerHTML =
+                "<span style='color:#cc6600'>" +
+                "&#10004; Time Out saved on phone" +
+                "<br>" +
+                "Waiting for server synchronization" +
+                "</span>";
+
+
+            updateConnectionStatus(false);
+
+
+            console.log(
+                "TIME OUT saved offline:",
+                record
+            );
+        }
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        document.getElementById(
+            "statusDisplay"
+        ).innerHTML =
+            "<span style='color:red'>" +
+            "Error: " +
+            error.message +
+            "</span>";
+    }
+
+    finally {
+
+        button.disabled = false;
+    }
+}
+
+
+        // =====================================================
+        // CAMERA
+        // =====================================================
+
+        function startCamera() {
+
+            if (
+                !navigator.mediaDevices ||
+                !navigator.mediaDevices.getUserMedia
+            ) {
+
+                return;
+
+            }
+
+
+            navigator.mediaDevices.getUserMedia(
+                {
+                    video: true
+                }
+            )
+
+                .then(function (stream) {
+
+                    document.getElementById(
+                        "camera"
+                    ).srcObject = stream;
+
+                })
+
+                .catch(function (err) {
+
+                    console.error(
+                        "Camera error:",
+                        err
+                    );
+
+                });
+
+        }
+
+
+        // =====================================================
+        // CAPTURE PHOTO
+        // =====================================================
+
+        function capturePhoto() {
+
+            let canvas =
+                document.getElementById(
+                    "snapshot"
+                );
+
+
+            let video =
+                document.getElementById(
+                    "camera"
+                );
+
+
+            let ctx =
+                canvas.getContext(
+                    "2d"
+                );
+
+
+            ctx.drawImage(
+                video,
+                0,
+                0,
+                250,
+                200
+            );
+
+
+            return canvas.toDataURL(
+                "image/png"
+            );
+
+        }
+
+
+        // =====================================================
+        // REGISTER PHONE
+        // =====================================================
+
+        function registerPhone() {
+
+            let idNumber =
+                document.getElementById(
+                    "idnum"
+                ).value.trim();
+
+
+            if (idNumber === "") {
+
+                alert(
+                    "Please enter ID Number"
+                );
+
+                return;
+
+            }
+
+
+            fetch(
+                `${baseUrl}/api/TimeLog/GetOfficeLocation/${idNumber}`
+            )
+
+                .then(function (response) {
+
+                    if (!response.ok) {
+
+                        throw new Error(
+                            "Unable to get office location"
+                        );
+
+                    }
+
+                    return response.json();
+
+                })
+
+                .then(function (data) {
+
+                    console.log(data);
+
+
+                    // SAVE TO PHONE
+
+                    localStorage.setItem(
+                        "idnum",
+                        idNumber
+                    );
+
+
+                    localStorage.setItem(
+                        "officeLat",
+                        data.latitude
+                    );
+
+
+                    localStorage.setItem(
+                        "officeLon",
+                        data.longitude
+                    );
+
+
+                    // DISPLAY
+
+                    document.getElementById(
+                        "officeLat"
+                    ).value =
+                        parseFloat(
+                            data.latitude
+                        ).toFixed(6);
+
+
+                    document.getElementById(
+                        "officeLon"
+                    ).value =
+                        parseFloat(
+                            data.longitude
+                        ).toFixed(6);
+
+
+                    document.getElementById(
+                        "statusDisplay"
+                    ).innerHTML =
+                        "<span style='color:green;font-weight:bold;'>" +
+                        "&#10004; Office location registered successfully." +
+                        "</span>";
+
+                })
+
+                .catch(function (error) {
+
+                    alert(
+                        "Error: " +
+                        error.message
+                    );
+
+                });
+
+        }
+
+
+        // =====================================================
+        // LOAD OFFICE LOCATION
+        // =====================================================
+
+        function loadOfficeLocation() {
+
+            let officeLat =
+                localStorage.getItem(
+                    "officeLat"
+                );
+
+
+            let officeLon =
+                localStorage.getItem(
+                    "officeLon"
+                );
+
+
+            if (
+                officeLat &&
+                officeLon
+            ) {
+
+                document.getElementById(
+                    "officeLat"
+                ).value =
+                    parseFloat(
+                        officeLat
+                    ).toFixed(6);
+
+
+                document.getElementById(
+                    "officeLon"
+                ).value =
+                    parseFloat(
+                        officeLon
+                    ).toFixed(6);
+
+            }
+
+        }
+
+
+        // =====================================================
+        // CONNECTION STATUS
+        // =====================================================
+
+        function updateConnectionStatus(
+            serverOnline = null
+        ) {
+
+            let element =
+                document.getElementById(
+                    "connectionStatus"
+                );
+
+
+            if (
+                serverOnline === true
+            ) {
+
+                element.innerHTML =
+                    "&#128994; Server Online";
+
+                element.style.color =
+                    "green";
+
+                return;
+
+            }
+
+
+            if (
+                serverOnline === false
+            ) {
+
+                element.innerHTML =
+                    "&#128308; Offline - Records will be saved on phone";
+
+                element.style.color =
+                    "red";
+
+                return;
+
+            }
+
+
+            // Browser connection state only.
+            // This does NOT guarantee the server is available.
+
+            if (
+                navigator.onLine
+            ) {
+
+                element.innerHTML =
+                    "&#128994; Internet Available";
+
+                element.style.color =
+                    "green";
+
+            }
+
+            else {
+
+                element.innerHTML =
+                    "&#128308; Offline";
+
+                element.style.color =
+                    "red";
+
+            }
+
+        }
+
+
+        window.addEventListener(
+            "online",
+            function () {
+
+                updateConnectionStatus(
+                    true
+                );
+
+            }
+        );
+
+
+        window.addEventListener(
+            "offline",
+            function () {
+
+                updateConnectionStatus(
+                    false
+                );
+
+            }
+        );
+		
+async function syncPendingRecords() {
+
+    try {
+
+        const db = await openOfflineDB();
+
+        const records = await new Promise(function (resolve, reject) {
+
+            const transaction =
+                db.transaction([STORE_NAME], "readonly");
+
+            const store =
+                transaction.objectStore(STORE_NAME);
+
+            const request =
+                store.getAll();
+
+            request.onsuccess = function () {
+                resolve(request.result);
+            };
+
+            request.onerror = function (event) {
+                reject(event.target.error);
+            };
+        });
+		
+        // -------------------------------------------------
+        // FIND PENDING RECORDS
+        // -------------------------------------------------
+
+        const pendingRecords =
+            records.filter(function (record) {
+                return record.syncStatus === "PENDING";
+            });
+
+        document.getElementById("statusDisplay").innerHTML =
+			"SYNC TEST: Found " +
+			pendingRecords.length +
+			" pending record(s)";	
+
+		if (pendingRecords.length === 0) {
+            console.log("No pending offline records.");
+            return;
+        }
+        
+        console.log(
+            "Pending records found:",
+            pendingRecords.length
+        );
+		
+		// ------------------------------------------------
+        // SEND EACH RECORD TO SERVER
+        // -------------------------------------------------
+
+        for (const record of pendingRecords) {
+
+            try {
+
+                let url = "";
+                let body = {};
+
+                // =========================
+                // TIME IN
+                // =========================
+                if (record.type === "TIMEIN") {
+
+                    url =
+                        `${baseUrl}/api/TimeLog/TimeInOffline`;
+
+                    body = {
+                        IdNum:
+                            record.idNum,
+
+                        DateTime:
+                            record.dateTime,
+
+                        InLatitude:
+                            record.latitude,
+
+                        InLongitude:
+                            record.longitude,
+
+                        Photo:
+                            record.photo
+                    };
+                }
+
+                // =========================
+                // TIME OUT
+                // =========================
+                else if (record.type === "TIMEOUT") {
+
+                    url =
+                        `${baseUrl}/api/TimeLog/TimeOutOffline`;
+
+                    body = {
+                        IdNum:
+                            record.idNum,
+
+                        DateTime:
+                            record.dateTime,
+
+                        OutLatitude:
+                            record.latitude,
+
+                        OutLongitude:
+                            record.longitude,
+
+                        Photo:
+                            record.photo
+                    };
+                }
+
+                else {
+
+                    console.log(
+                        "Unknown record type:",
+                        record.type
+                    );
+
+                    continue;
+                }
+
+                console.log(
+                    "Syncing:",
+                    record.type,
+                    record.idNum
+                );
+
+                const controller =
+                    new AbortController();
+
+                const timeout =
+                    setTimeout(function () {
+                        controller.abort();
+                    }, 5000);
+
+                let response;
+
+                try {
+
+                    response =
+                        await fetch(
+                            url,
+                            {
+                                method: "POST",
+
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
+
+                                body:
+                                    JSON.stringify(body),
+
+                                signal:
+                                    controller.signal
+                            }
+                        );
+
+                }
+                finally {
+
+                    clearTimeout(timeout);
+                }
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        "Server HTTP " +
+                        response.status
+                    );
+                }
+
+                const data =
+                    await response.json();
+
+                console.log(
+                    "Sync response:",
+                    data
+                );
+
+                // =========================
+                // ONLY MARK SYNCED IF
+                // SERVER CONFIRMS SUCCESS
+                // =========================
+                const success =
+                    data.Success == 1 ||
+                    data.success == 1;
+
+                if (success) {
+
+                    await markRecordSynced(
+                        record.localId
+                    );
+
+                    console.log(
+                        "SYNCED:",
+                        record.localId
+                    );
+
+                }
+                else {
+
+                    console.log(
+                        "Server did not accept record:",
+                        data.Message ||
+                        data.message
+                    );
+
+                    // Keep PENDING
+                }
+
+            }
+
+            catch (error) {
+
+                console.log(
+                    "Sync failed:",
+                    record.localId,
+                    error.message
+                );
+
+                // IMPORTANT:
+                // Do NOT mark the record synced.
+                // It remains PENDING.
+            }
+        }
+
+        updateConnectionStatus(true);
+
+    }
+
+    catch (error) {
+
+        console.log(
+            "Unable to check pending records:",
+            error.message
+        );
+
+        updateConnectionStatus(false);
+    }
+}
+
+function markRecordSynced(localId) {
+
+    return openOfflineDB()
+
+        .then(function (db) {
+
+            return new Promise(
+                function (resolve, reject) {
+
+                    const transaction =
+                        db.transaction(
+                            [STORE_NAME],
+                            "readwrite"
+                        );
+
+                    const store =
+                        transaction.objectStore(
+                            STORE_NAME
+                        );
+
+                    const request =
+                        store.get(localId);
+
+
+                    request.onsuccess =
+                        function () {
+
+                            const record =
+                                request.result;
+
+
+                            if (!record) {
+
+                                resolve();
+
+                                return;
+
+                            }
+
+
+                            record.syncStatus =
+                                "SYNCED";
+
+
+                            store.put(record);
+
+
+                        };
+
+
+                    transaction.oncomplete =
+                        function () {
+
+                            resolve();
+
+                        };
+
+
+                    transaction.onerror =
+                        function (event) {
+
+                            reject(
+                                event.target.error
+                            );
+
+                        };
+
+                }
+            );
+
+        });
+
+}
+
+    </script>
+
+</body>
+</html>

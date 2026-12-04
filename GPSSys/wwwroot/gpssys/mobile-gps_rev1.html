@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GPS Time Log</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            background-color: #f2f2f2;
+            margin-top: 30px;
+        }
+
+        .container {
+            background-color: white;
+            padding: 20px;
+            margin: auto;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 10px;
+            box-shadow: 0px 0px 10px gray;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        .info {
+            font-size: 18px;
+            margin: 8px;
+        }
+
+        .timein-btn {
+            background-color: green;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            width: 140px;
+            margin: 10px;
+        }
+
+        .timeout-btn {
+            background-color: red;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            width: 140px;
+            margin: 10px;
+        }
+
+        button:disabled {
+            background-color: gray;
+        }
+
+        .status {
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body onload="initPage()">
+
+<div class="container">
+
+    <h2>GPS Time Log V3</h2>
+
+    <!-- Employee ID -->
+    <div class="info">
+        Employee 
+        <br>
+        <input type="text"
+               id="idnum"
+               placeholder="Enter ID Number"
+               style="
+                    width: 80%;
+                    padding: 12px;
+                    font-size: 18px;
+                    text-align:center;
+                    border-radius:8px;
+                    border:1px solid gray;
+               ">
+    </div>
+	
+	<br>
+
+	<div class="info">
+		Office Latitude
+		<br>
+		<input type="text"
+           id="officeLat"
+           readonly
+           style="
+                width:80%;
+                padding:10px;
+                font-size:16px;
+                text-align:center;
+                background-color:#f0f0f0;
+                border-radius:8px;
+                border:1px solid gray;
+           ">
+	</div>
+
+	<div class="info">
+		Office Longitude
+		<br>
+		<input type="text"
+           id="officeLon"
+           readonly
+           style="
+                width:80%;
+                padding:10px;
+                font-size:16px;
+                text-align:center;
+                background-color:#f0f0f0;
+                border-radius:8px;
+                border:1px solid gray;
+           ">
+	</div>
+
+	<br>
+	
+	<button onclick="registerPhone()"
+        style="
+            background-color:#0066cc;
+            color:white;
+            padding:10px;
+            border:none;
+            border-radius:8px;
+            width:180px;
+            font-size:16px;
+        ">
+       REGISTRATION
+    </button>
+
+<br><br>
+
+    <br>
+
+    <div class="info">Date: <span id="date"></span></div>
+    <div class="info">Time: <span id="time"></span></div>
+
+    <div class="info">Current Latitude: <span id="lat"></span></div>
+    <div class="info">Current Longitude: <span id="lon"></span></div>
+
+    <div class="info">Accuracy: <span id="accuracy"></span></div>
+
+    <div class="info status">
+        Status: <span id="status">Loading GPS...</span>
+    </div>
+
+    <br>
+
+    <!-- Camera -->
+    <video id="camera"
+           width="250"
+           height="200"
+           autoplay
+           style="
+                border-radius:10px;
+                border:2px solid gray;
+           ">
+    </video>
+
+    <canvas id="snapshot"
+            width="250"
+            height="200"
+            style="display:none;">
+    </canvas>
+
+    <br><br>
+
+    <!-- Buttons -->
+    <button class="timein-btn"
+            onclick="timeIn()">
+        TIME IN
+    </button>
+
+    <button class="timeout-btn"
+            onclick="timeOut()">
+        TIME OUT
+    </button>
+
+</div>
+
+<script>
+let currentLat = 0;
+let currentLon = 0;
+const baseUrl = window.location.origin;
+
+function initPage() {
+
+    updateDateTime();
+    setInterval(updateDateTime, 1000);
+
+
+    let savedId = localStorage.getItem("idnum");
+
+    if (savedId) {
+        document.getElementById("idnum").value = savedId;
+    }
+
+    getLocation();
+	startCamera();
+	loadOfficeLocation();
+	
+}
+
+function updateDateTime() {
+    var now = new Date();
+    document.getElementById("date").innerText = now.toLocaleDateString();
+    document.getElementById("time").innerText = now.toLocaleTimeString();
+}
+
+function getLocation() {
+
+    if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "No GPS support";
+        return;
+    }
+
+    document.getElementById("status").innerText = "Waiting for GPS...";
+
+    navigator.geolocation.getCurrentPosition(
+        function(pos) {
+
+            currentLat = pos.coords.latitude;
+            currentLon = pos.coords.longitude;
+
+            document.getElementById("lat").innerText = currentLat;
+            document.getElementById("lon").innerText = currentLon;
+            document.getElementById("accuracy").innerText =
+                pos.coords.accuracy + " meters";
+
+            document.getElementById("status").innerText =
+                "OK: "; // + currentLat + ", " + currentLon;
+        },
+        function(err) {
+            document.getElementById("status").innerText =
+                "ERROR CODE: " + err.code + " - " + err.message;
+        },
+        {
+            enableHighAccuracy: false,
+            timeout: 30000,
+            maximumAge: 60000
+        }
+    );
+}
+
+function getLocation_ver4() {
+    alert("Function started");
+
+    if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "No GPS support";
+        return;
+    }
+
+    document.getElementById("status").innerText = "Waiting for GPS...";
+
+    navigator.geolocation.getCurrentPosition(
+        function(pos) {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+
+            document.getElementById("status").innerText =
+                "OK: " + lat + ", " + lon;
+        },
+        function(err) {
+            document.getElementById("status").innerText =
+                "ERROR CODE: " + err.code + " - " + err.message;
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 15000,   // increased
+            maximumAge: 0
+        }
+    );
+}
+
+function getLocation_ver3() {
+    alert("Function started");
+    if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "No GPS support";
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        function(pos) {
+            document.getElementById("status").innerText = 
+                "OK: " + pos.coords.latitude + ", " + pos.coords.longitude;
+        },
+        function(err) {
+            document.getElementById("status").innerText = 
+                "Error: " + err.message;
+        }
+    );
+}
+
+function getLocation_ver2() {
+    if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "GPS not supported";
+        return;
+    }
+
+    navigator.geolocation.watchPosition(
+        function(position) {
+            const currentLat = position.coords.latitude;
+            const currentLon = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            document.getElementById("lat").innerText = currentLat;
+            document.getElementById("lon").innerText = currentLon;
+            document.getElementById("accuracy").innerText = accuracy + " meters";
+            document.getElementById("status").innerText = "GPS Tracking";
+        },
+        function(error) {
+            let msg = "";
+
+            switch (error.code) {
+                case error.PERMISSION_DENIED:
+                    msg = "Permission denied";
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    msg = "Location unavailable";
+                    break;
+                case error.TIMEOUT:
+                    msg = "Request timeout";
+                    break;
+                default:
+                    msg = "Unknown error";
+                    break;
+            }
+
+            document.getElementById("status").innerText = "GPS Error: " + msg;
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 15000
+        }
+    );
+}
+
+
+function getLocation_Ver1() {
+    if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(function(position) {
+            currentLat = position.coords.latitude;
+            currentLon = position.coords.longitude;
+
+            document.getElementById("lat").innerText = currentLat;
+            document.getElementById("lon").innerText = currentLon;
+            document.getElementById("accuracy").innerText = position.coords.accuracy + " meters";
+            document.getElementById("status").innerText = "GPS Tracking";
+        },
+        function(error) {
+            document.getElementById("status").innerText = "GPS Error";
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 20000
+        });
+    } else {
+        document.getElementById("status").innerText = "GPS not supported";
+    }
+}
+
+
+function timeIn() {
+    let empId = document.getElementById("idnum").value;
+	
+	localStorage.setItem("idnum", empId);
+
+    // VALIDATION
+    if (empId == "") {
+        alert("Please enter Employee ID");
+        return;
+    }
+
+
+    let photo = capturePhoto()
+	
+	getLocation();
+
+    //fetch("https://192.168.8.176:7015/api/timelog/timein", {
+	fetch(`${baseUrl}/api/timelog/timeIn`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+                 IdNum: document.getElementById("idnum").value,
+            InLatitude: currentLat,
+            InLongitude: currentLon,
+			Photo: photo
+        })
+    })
+    .then(response => response.text())
+    .then(data => alert(data))
+    .catch(error => alert("Error: " + error));
+}
+   
+
+function timeOut() {
+	let empId = document.getElementById("idnum").value;
+
+		// VALIDATION
+		if (empId == "") {
+			alert("Please enter Employee ID");
+        return;
+    }
+
+
+
+    let photo = capturePhoto()
+	
+	alert("Ttme Out Function started");
+	
+	getLocation();
+
+    //fetch("https://192.168.8.176:7015/api/timelog/timeout", {
+	fetch(`${baseUrl}/api/timelog/timeout`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+                  IdNum: document.getElementById("idnum").value,
+            OutLatitude: currentLat,
+            OutLongitude: currentLon,
+			Photo: photo
+        })
+    })
+    .then(response => response.text())
+    .then(data => alert(data))
+    .catch(error => alert("Error: " + error));
+}
+
+function startCamera() {
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(function(stream) {
+            document.getElementById("camera").srcObject = stream;
+        })
+        .catch(function(err) {
+            alert("Camera error: " + err);
+        });
+}
+
+function capturePhoto() {
+    let canvas = document.getElementById("snapshot");
+    let video = document.getElementById("camera");
+    let ctx = canvas.getContext("2d");
+
+    ctx.drawImage(video, 0, 0, 250, 200);
+    return canvas.toDataURL("image/png");
+}
+
+
+function registerPhone() {
+    alert('Call Registration Phone')
+	
+    	
+	let idNumber = document.getElementById("idNumber").value;
+
+    //fetch(`${baseUrl}/api/TimeLog/GetOfficeLocation/${idNumber}`)
+	fetch(`${baseUrl}/api/TimeLog/GetOfficeLocation
+    .then(response => response.json())
+    .then(data => {
+    	alert('Call GeOfficeLocation');    
+		alert(JSON.stringify(data));
+
+        // SAVE TO PHONE
+        localStorage.setItem("officeLat", data.latitude);
+        localStorage.setItem("officeLon", data.longitude);
+
+        // DISPLAY
+        document.getElementById("officeLat").value =
+            data.latitude;
+
+        document.getElementById("officeLon").value =
+            data.longitude;
+
+        alert("Office location registered");
+    })
+    .catch(error => {
+        alert("Error: " + error);
+    });
+	
+}
+
+
+function loadOfficeLocation_Ver1() {
+
+    let officeLat = localStorage.getItem("officeLat");
+    let officeLon = localStorage.getItem("officeLon");
+
+    if (officeLat && officeLon) {
+
+        document.getElementById("officeLat").value = officeLat;
+        document.getElementById("officeLon").value = officeLon;
+    }
+}
+
+function loadOfficeLocation() {
+
+    fetch('/api/TimeLog/GetOfficeLocation')
+    .then(response => response.json())
+    .then(data => {
+
+        localStorage.setItem("officeLat", data.Latitude);
+        localStorage.setItem("officeLon", data.Longitude);
+
+        document.getElementById("officeLat").value =
+            parseFloat(data.Latitude).toFixed(6);
+
+        document.getElementById("officeLon").value =
+            parseFloat(data.Longitude).toFixed(6);
+    });
+}
+
+
+</script>
+
+</body>
+</html>

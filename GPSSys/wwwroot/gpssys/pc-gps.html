@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GPS Time Log</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            background-color: #f2f2f2;
+            margin-top: 30px;
+        }
+
+        .container {
+            background-color: white;
+            padding: 20px;
+            margin: auto;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 10px;
+            box-shadow: 0px 0px 10px gray;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        .info {
+            font-size: 18px;
+            margin: 8px;
+        }
+
+        .timein-btn {
+            background-color: green;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            width: 140px;
+            margin: 10px;
+        }
+
+        .timeout-btn {
+            background-color: red;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            width: 140px;
+            margin: 10px;
+        }
+
+        button:disabled {
+            background-color: gray;
+        }
+
+        .status {
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body onload="initPage()">
+
+<div class="container">
+    <h2>GPS Time Log</h2>
+
+    <div class="info">Date: <span id="date"></span></div>
+    <div class="info">Time: <span id="time"></span></div>
+    <div class="info">Latitude: <span id="lat"></span></div>
+    <div class="info">Longitude: <span id="lon"></span></div>
+    <div class="info">Accuracy: <span id="accuracy"></span></div>
+    <div class="info status">Status: <span id="status">Loading GPS...</span></div>
+
+    <br>
+	
+    <video id="camera" width="250" height="200" autoplay></video>
+	<canvas id="snapshot" width="250" height="200" style="display:none;"></canvas>
+	
+	<br><br>
+	
+    <button class="timein-btn" onclick="timeIn()">TIME IN</button>
+    <button class="timeout-btn" onclick="timeOut()">TIME OUT</button>
+</div>
+
+<script>
+let currentLat = 0;
+let currentLon = 0;
+const baseUrl = window.location.origin;
+
+function initPage() {
+    updateDateTime();
+    setInterval(updateDateTime, 1000);
+    getLocation();
+	startCamera();
+}
+
+function updateDateTime() {
+    var now = new Date();
+    document.getElementById("date").innerText = now.toLocaleDateString();
+    document.getElementById("time").innerText = now.toLocaleTimeString();
+}
+
+function getLocation() {
+    alert("Function started");
+    if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "No GPS support";
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        function(pos) {
+            document.getElementById("status").innerText = 
+                "OK: " + pos.coords.latitude + ", " + pos.coords.longitude;
+        },
+        function(err) {
+            document.getElementById("status").innerText = 
+                "Error: " + err.message;
+        }
+    );
+}
+
+function getLocation_ver2() {
+    if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "GPS not supported";
+        return;
+    }
+
+    navigator.geolocation.watchPosition(
+        function(position) {
+            const currentLat = position.coords.latitude;
+            const currentLon = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            document.getElementById("lat").innerText = currentLat;
+            document.getElementById("lon").innerText = currentLon;
+            document.getElementById("accuracy").innerText = accuracy + " meters";
+            document.getElementById("status").innerText = "GPS Tracking";
+        },
+        function(error) {
+            let msg = "";
+
+            switch (error.code) {
+                case error.PERMISSION_DENIED:
+                    msg = "Permission denied";
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    msg = "Location unavailable";
+                    break;
+                case error.TIMEOUT:
+                    msg = "Request timeout";
+                    break;
+                default:
+                    msg = "Unknown error";
+                    break;
+            }
+
+            document.getElementById("status").innerText = "GPS Error: " + msg;
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 15000
+        }
+    );
+}
+
+
+function getLocation_Ver1() {
+    if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(function(position) {
+            currentLat = position.coords.latitude;
+            currentLon = position.coords.longitude;
+
+            document.getElementById("lat").innerText = currentLat;
+            document.getElementById("lon").innerText = currentLon;
+            document.getElementById("accuracy").innerText = position.coords.accuracy + " meters";
+            document.getElementById("status").innerText = "GPS Tracking";
+        },
+        function(error) {
+            document.getElementById("status").innerText = "GPS Error";
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 20000
+        });
+    } else {
+        document.getElementById("status").innerText = "GPS not supported";
+    }
+}
+
+
+function timeIn() {
+    let photo = capturePhoto()
+    
+	console.log(window.location.origin);
+    //fetch("http://localhost:7014/api/timelog/timein", {
+	fetch(`${baseUrl}/api/timelog/timeIn`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+                 IdNum: 1,
+            InLatitude: currentLat,
+            InLongitude: currentLon,
+			Photo: photo
+        })
+    })
+    .then(response => response.text())
+    .then(data => alert(data))
+    .catch(error => alert("Error: " + error));
+}
+   
+
+function timeOut() {
+    let photo = capturePhoto()
+	    //fetch("https://locahost:7014/api/timelog/timeout", {
+        fetch(`${baseUrl}/api/timelog/timeout`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+                  IdNum: 1,
+            OutLatitude: currentLat,
+            OutLongitude: currentLon,
+			Photo: photo
+        })
+    })
+    .then(response => response.text())
+    .then(data => alert(data))
+    .catch(error => alert("Error: " + error));
+}
+
+function startCamera() {
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(function(stream) {
+            document.getElementById("camera").srcObject = stream;
+        })
+        .catch(function(err) {
+            alert("Camera error: " + err);
+        });
+}
+
+function capturePhoto() {
+    let canvas = document.getElementById("snapshot");
+    let video = document.getElementById("camera");
+    let ctx = canvas.getContext("2d");
+
+    ctx.drawImage(video, 0, 0, 250, 200);
+    return canvas.toDataURL("image/png");
+}
+
+
+</script>
+
+</body>
+</html>

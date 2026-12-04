@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test GPS</title>
+</head>
+<body>
+    <h2>GPS Test</h2>
+    <button onclick="getGPS()">Get GPS</button>
+
+    <p id="result"></p>
+
+    <script>
+        function getGPS() {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                var lat = position.coords.latitude;
+                var lon = position.coords.longitude;
+
+                document.getElementById("result").innerText =
+                    "Latitude: " + lat + " Longitude: " + lon;
+					
+				//Send to API 
+				fetch("http://10.133.203.15:7014/api/timelog/timein", {
+				//fetch("http://localhost:7014/api/timelog/timein", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        IdNum: 1,
+                        Latitude: lat,
+                        Longitude: lon
+                    })
+				 })
+                .then(response => response.text())
+                .then(data => alert(data))
+                .catch(error => alert("Error: " + error));
+				
+            }, function(error) {
+                alert("GPS error: " + error.message);
+            });
+        }
+    </script>
+</body>
+</html>
