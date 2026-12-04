@@ -91,7 +91,7 @@
 
     <div class="container">
 
-        <h2>GPS Time Log (SN-12042026-02)</h2>
+        <h2>GPS Time Log (SN-12052026-02)</h2>
 
         <!-- Employee ID -->
         <div class="info">
@@ -1545,115 +1545,108 @@ async function timeOut() {
         // REGISTER PHONE
         // =====================================================
 
-        function registerPhone() {
+        async function registerPhone() {
 
             let idNumber =
-                document.getElementById(
-                    "idnum"
-                ).value.trim();
-
+                document.getElementById("idnum").value.trim();
 
             if (idNumber === "") {
-
-                alert(
-                    "Please enter ID Number"
-                );
-
+                alert("Please enter ID Number");
                 return;
-
             }
 
+            try {
 
-            fetch(
-                `${baseUrl}/api/TimeLog/GetOfficeLocation/${idNumber}`
-            )
+                const response = await fetch(
+                    `${baseUrl}/api/TimeLog/GetOfficeLocation/${encodeURIComponent(idNumber)}`
+                );
 
-                .then(function (response) {
+                const responseText = await response.text();
 
-                    if (!response.ok) {
+                let data = {};
 
+                try {
+                    data = JSON.parse(responseText);
+                }
+                catch {
+                    data = {};
+                }
+
+                if (!response.ok) {
+
+                    if (response.status === 404) {
                         throw new Error(
-                            "Unable to get office location"
+                            data.message || "Employee or Department not found."
                         );
-
                     }
 
-                    return response.json();
-
-                })
-
-                .then(function (data) {
-
-                    console.log(data);
-
-
-                    // SAVE TO PHONE
-
-                    localStorage.setItem(
-                        "idnum",
-                        idNumber
+                    throw new Error(
+                        "SERVER_HTTP_ERROR: " + response.status
                     );
+                }
 
+                // SAVE TO PHONE
 
-                    localStorage.setItem(
-                        "officeLat",
-                        data.latitude
-                    );
+                localStorage.setItem("idnum", idNumber);
+                localStorage.setItem("officeLat", data.latitude);
+                localStorage.setItem("officeLon", data.longitude);
+                localStorage.setItem("firstname", data.firstname);
+                localStorage.setItem("lastname", data.lastname);
+                localStorage.setItem("locname", data.locname || "");
 
+                // DISPLAY
 
-                    localStorage.setItem(
-                        "officeLon",
-                        data.longitude
-                    );
-					
-					localStorage.setItem("firstname", data.firstname);
-					localStorage.setItem("lastname", data.lastname);
-                    localStorage.setItem("locname", data.locname || "");
+                document.getElementById("employeeName").innerText =
+                    data.firstname + " " + data.lastname;
 
+                document.getElementById("employeeLocation").innerText =
+                    data.locname || "";
 
+                document.getElementById("officeLat").value =
+                    parseFloat(data.latitude).toFixed(6);
 
-                    // DISPLAY
-					
-					document.getElementById("employeeName").innerText =
-						data.firstname + " " + data.lastname;
+                document.getElementById("officeLon").value =
+                    parseFloat(data.longitude).toFixed(6);
 
-                    document.getElementById("employeeLocation").innerText =
-                        data.locname || "";
+                document.getElementById("statusDisplay").innerHTML =
+                    "<span style='color:green;font-weight:bold;'>" +
+                    "&#10004; Office location registered successfully." +
+                    "</span>";
 
-                    document.getElementById(
-                        "officeLat"
-                    ).value =
-                        parseFloat(
-                            data.latitude
-                        ).toFixed(6);
+            }
+            catch (error) {
 
+                console.error("Registration failed:", error);
 
-                    document.getElementById(
-                        "officeLon"
-                    ).value =
-                        parseFloat(
-                            data.longitude
-                        ).toFixed(6);
+                let message = "";
 
+                if (!navigator.onLine) {
 
-                    document.getElementById(
-                        "statusDisplay"
-                    ).innerHTML =
-                        "<span style='color:green;font-weight:bold;'>" +
-                        "&#10004; Office location registered successfully." +
-                        "</span>";
+                    message =
+                        "NO INTERNET CONNECTION\n\n" +
+                        "Please connect your device to the internet and try again.";
 
-                })
+                }
+                else if (
+                    error instanceof TypeError ||
+                    error.message.startsWith("SERVER_HTTP_ERROR:")
+                ) {
 
-                .catch(function (error) {
+                    message =
+                        "GPSSYS SERVER UNAVAILABLE\n\n" +
+                        "Cannot connect to the GPSSys server. " +
+                        "The server may be down or unreachable. " +
+                        "Please try again later.";
 
-                    alert(
-                        "Error: " +
-                        error.message
-                    );
+                }
+                else {
 
-                });
+                    message = error.message;
 
+                }
+
+                alert("REGISTRATION FAILED\n\n" + message);
+            }
         }
 
 
