@@ -387,7 +387,7 @@ namespace GPSSys.Controllers
                 conn.Open();
 
                 string sql = @"
-            SELECT b.Latitude, b.Longitude,a.lastname, a.firstname
+            SELECT b.Latitude, b.Longitude, a.lastname, a.firstname, b.LocName
             FROM Personnel a
             INNER JOIN Location b
                 ON a.LocCode = b.LocCode
@@ -406,7 +406,8 @@ namespace GPSSys.Controllers
                         latitude = reader["Latitude"],
                         longitude = reader["Longitude"],
                         firstname = reader["Firstname"].ToString(),
-                        lastname = reader["Lastname"].ToString()
+                        lastname = reader["Lastname"].ToString(),
+                        locname = reader["LocName"].ToString()
                     });
                 }
                 else
