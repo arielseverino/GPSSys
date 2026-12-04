@@ -1,4 +1,4 @@
-const CACHE_NAME = "SN-12042026-02";   // change this on every update
+const CACHE_NAME = "SN-12052026-02";   // change this on every update
 const PAGE_URL = "/gpssys/mobile-gps.html";
 
 const FILES_TO_CACHE = [
