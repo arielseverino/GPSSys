@@ -51,15 +51,51 @@ function fetchWithTimeout(request, options) {
 
 async function networkFirst(request, cacheKey) {
     const cache = await caches.open(CACHE_NAME);
+
     try {
-        const response = await fetchWithTimeout(request, { cache: "no-store" });
-        if (response.status >= 500) throw new Error("server error");
-        if (response.ok) cache.put(cacheKey || request, response.clone());
+        const response = await fetchWithTimeout(
+            request,
+            { cache: "no-store" }
+        );
+
+        // Use the cached copy for any unsuccessful server response.
+        if (!response.ok) {
+            const cached = await cache.match(
+                cacheKey || request,
+                { ignoreSearch: true }
+            );
+
+            if (cached) return cached;
+
+            return response;
+        }
+
+        // Cache successful responses.
+        await cache.put(
+            cacheKey || request,
+            response.clone()
+        );
+
         return response;
+
     } catch (err) {
-        const cached = await cache.match(cacheKey || request, { ignoreSearch: true });
+        // Network unavailable or timed out.
+        const cached = await cache.match(
+            cacheKey || request,
+            { ignoreSearch: true }
+        );
+
         if (cached) return cached;
-        return new Response("Offline and not cached yet", { status: 503 });
+
+        return new Response(
+            "Offline and page not cached yet.",
+            {
+                status: 503,
+                headers: {
+                    "Content-Type": "text/plain"
+                }
+            }
+        );
     }
 }
 
