@@ -1082,6 +1082,7 @@ async function timeIn() {
 		  if (
 			serverError.message.startsWith("SERVER_HTTP_ERROR") &&
 			!(
+				serverError.message.includes("404") ||
 				serverError.message.includes("502") ||
 				serverError.message.includes("503") ||
 				serverError.message.includes("504")
@@ -1382,6 +1383,7 @@ async function timeOut() {
 			if (
 				serverError.message.startsWith("SERVER_HTTP_ERROR") &&
 				!(
+					serverError.message.includes("404") ||
 					serverError.message.includes("502") ||
 					serverError.message.includes("503") ||
 					serverError.message.includes("504")
